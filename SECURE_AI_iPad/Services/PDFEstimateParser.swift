@@ -48,13 +48,51 @@ final class PDFEstimateParser {
 
         var rawLines: [String] = []
         for pageIndex in 0..<pdfDoc.pageCount {
-            guard let page = pdfDoc.page(at: pageIndex),
-                  let text = page.string else { continue }
-            let lines = text.components(separatedBy: .newlines)
-            rawLines.append(contentsOf: lines)
+            guard let page = pdfDoc.page(at: pageIndex) else { continue }
+            let pageLines = extractVisualSortedLines(from: page)
+            if !pageLines.isEmpty {
+                rawLines.append(contentsOf: pageLines)
+            } else if let text = page.string {
+                rawLines.append(contentsOf: text.components(separatedBy: .newlines))
+            }
         }
 
         return parseLines(rawLines, sourceName: sourceName)
+    }
+
+    private func extractVisualSortedLines(from page: PDFPage) -> [String] {
+        let bounds = page.bounds(for: .mediaBox)
+        guard let fullSel = page.selection(for: bounds) else { return [] }
+        let lineSels = fullSel.selectionsByLine()
+        guard !lineSels.isEmpty else { return [] }
+
+        struct Frag {
+            let text: String
+            let minX: CGFloat
+            let midY: CGFloat
+        }
+        var frags: [Frag] = []
+        for sel in lineSels {
+            let t = (sel.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { continue }
+            let r = sel.bounds(for: page)
+            frags.append(Frag(text: t, minX: r.minX, midY: r.midY))
+        }
+        frags.sort { a, b in
+            if abs(a.midY - b.midY) > 4.5 { return a.midY > b.midY }
+            return a.minX < b.minX
+        }
+        var rows: [[Frag]] = []
+        for f in frags {
+            if let lastRow = rows.last, let first = lastRow.first, abs(first.midY - f.midY) <= 4.5 {
+                rows[rows.count - 1].append(f)
+            } else {
+                rows.append([f])
+            }
+        }
+        return rows.map { row in
+            row.sorted { $0.minX < $1.minX }.map { $0.text }.joined(separator: " ")
+        }
     }
 
     func parseLines(_ lines: [String], sourceName: String) -> EstimateDocument {
@@ -217,9 +255,13 @@ final class PDFEstimateParser {
                 && compact.range(of: #"^(?:0\d{3}|[1-9]\d{3}|MR\d{3,})\b"#, options: .regularExpression) != nil
                 && compact.range(of: #"\b(?:day|l\.s\.?|cum|sqm|tonne|kilogram|quintal|metre|each|1000\s*nos)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
             )
-            if isListHeader || isRateAnalysisRow {
+            if isListHeader {
                 inMeasurementBlock = false
                 inDeductionSection = false
+                pendingDescParts.removeAll()
+                continue
+            }
+            if isRateAnalysisRow {
                 pendingDescParts.removeAll()
                 continue
             }
