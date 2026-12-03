@@ -209,7 +209,7 @@ final class PDFEstimateParser {
                 up == "LIST"
                 || up.hasPrefix("LIST ")
                 || up.hasSuffix(" LIST")
-                || (low.contains("code") && low.contains("unit") && (low.contains("rate") || low.contains("amount")))
+                || (compact.lowercased().contains("code") && compact.lowercased().contains("unit") && (compact.lowercased().contains("rate") || compact.lowercased().contains("amount")))
             )
             // Rate-analysis resource row (e.g. "0101 Bhisti Day 0.2000 332.0 66.4 0.2070 68.72", "9999 Sundries L.S ...", "MR2408 TMTC ...")
             let isRateAnalysisRow = (
