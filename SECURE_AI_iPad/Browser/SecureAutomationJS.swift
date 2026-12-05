@@ -1079,7 +1079,7 @@ enum SecureAutomationJS {
         return { ok: true, message: `Added SOR item ${code}` };
       }
 
-      async function fillMeasurements(headingIndex, headingText, code, rowsData) {
+      async function fillMeasurements(headingIndex, headingText, code, rowsData, headDescText, dedHeadDescText) {
         await dismissSwalIfAny();
         const vw = window.innerWidth || 1024;
         const row = findHeadingRowByTextOrIndex(headingText, headingIndex);
@@ -1208,18 +1208,36 @@ enum SecureAutomationJS {
             return { ok: false, message: `Measurement table did not open for ${code}.` };
           }
 
-          // Optional Head Description for Deduction batch
-          if (isDeductionBatch) {
-            const headDesc = queryAllAcrossDocs('input[type="text"], input:not([type]), textarea')
-              .find((el) => {
+          // Fill Head Description box for BOTH positive measurements and deduction batches
+          const rawHeadText = isDeductionBatch
+            ? (dedHeadDescText || 'Deduction')
+            : (headDescText || headingText || '');
+          const cleanHeadText = String(rawHeadText || '')
+            .replace(/[^A-Za-z0-9 ]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (cleanHeadText) {
+            const firstTable = trs[0]?.closest('table');
+            const tableTop = firstTable ? firstTable.getBoundingClientRect().top : 9999;
+            const visibleRightInputs = queryAllAcrossDocs('input[type="text"], input:not([type]), textarea')
+              .filter((el) => {
                 if (!isVisible(el) || el.disabled || el.readOnly) return false;
                 const r = el.getBoundingClientRect();
-                if (r.left <= vw * 0.35 || el.closest('table, tr')) return false;
-                const meta = `${el.placeholder || ''} ${el.name || ''} ${el.id || ''} ${el.parentElement?.innerText || ''}`.toLowerCase();
-                return meta.includes('head') && meta.includes('desc');
+                return r.left > vw * 0.35 && r.width >= 80 && !el.closest('table, tr');
               });
-            if (headDesc && !headDesc.value) {
-              setNativeValue(headDesc, 'Deduction');
+            let headDesc = visibleRightInputs.find((el) => {
+              const p1 = el.parentElement?.innerText || '';
+              const p2 = el.parentElement?.parentElement?.innerText || '';
+              const meta = `${el.placeholder || ''} ${el.name || ''} ${el.id || ''} ${p1} ${p2}`.toLowerCase();
+              return meta.includes('head') && meta.includes('desc');
+            });
+            if (!headDesc) {
+              headDesc = visibleRightInputs
+                .filter((el) => el.getBoundingClientRect().bottom <= tableTop + 20)
+                .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0] || null;
+            }
+            if (headDesc) {
+              setNativeValue(headDesc, cleanHeadText);
               await sleep(100);
             }
           }

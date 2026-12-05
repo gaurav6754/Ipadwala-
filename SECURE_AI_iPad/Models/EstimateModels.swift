@@ -59,10 +59,12 @@ struct EstimateItem: Identifiable, Codable, Hashable {
     var unit: String
     var rate: Double
     var reportedAmount: Double? = nil
+    var headDescription: String? = nil
+    var deductionHeadDescription: String? = nil
     var measurements: [MeasurementRow]
 
     enum CodingKeys: String, CodingKey {
-        case code, description, unit, rate, reportedAmount, measurements
+        case code, description, unit, rate, reportedAmount, headDescription, deductionHeadDescription, measurements
     }
 
     init(
@@ -72,6 +74,8 @@ struct EstimateItem: Identifiable, Codable, Hashable {
         unit: String = "cum",
         rate: Double = 0.0,
         reportedAmount: Double? = nil,
+        headDescription: String? = nil,
+        deductionHeadDescription: String? = nil,
         measurements: [MeasurementRow] = []
     ) {
         self.id = id
@@ -80,6 +84,8 @@ struct EstimateItem: Identifiable, Codable, Hashable {
         self.unit = unit
         self.rate = rate
         self.reportedAmount = reportedAmount
+        self.headDescription = headDescription
+        self.deductionHeadDescription = deductionHeadDescription
         self.measurements = measurements
     }
 

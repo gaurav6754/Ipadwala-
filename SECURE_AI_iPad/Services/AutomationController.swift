@@ -473,9 +473,20 @@ final class AutomationController: ObservableObject {
                     "isDeduction": r.isDeduction
                 ]
             }
+            let rawHD = (item.headDescription ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let headDescArg = rawHD.isEmpty ? (unit.headingText ?? "") : rawHD
+            let rawDHD = (item.deductionHeadDescription ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let dedHeadDescArg = rawDHD.isEmpty ? "Deduction" : rawDHD
             let res = try await browser.callAutomationJS(
-                "return await window.__SECURE_AI_IPAD__.fillMeasurements(hi, hText, code, rows);",
-                arguments: ["hi": unit.headingIndex, "hText": unit.headingText ?? "", "code": item.code, "rows": rowsArray]
+                "return await window.__SECURE_AI_IPAD__.fillMeasurements(hi, hText, code, rows, headDesc, dedHeadDesc);",
+                arguments: [
+                    "hi": unit.headingIndex,
+                    "hText": unit.headingText ?? "",
+                    "code": item.code,
+                    "rows": rowsArray,
+                    "headDesc": headDescArg,
+                    "dedHeadDesc": dedHeadDescArg
+                ]
             )
             return extractJSResult(res)
 

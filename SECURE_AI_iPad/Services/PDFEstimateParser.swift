@@ -102,6 +102,7 @@ final class PDFEstimateParser {
         var currentItemIndex: Int? = nil
         var inMeasurementBlock = false
         var inDeductionSection = false
+        var sawRowSerialInBlock = false
         var pendingDescParts: [String] = []
         var pendingLump: LumpSumItem? = nil
         var inSummarySection = false
@@ -312,6 +313,7 @@ final class PDFEstimateParser {
             if (low.contains("sl no") || low.contains("description")) && low.contains("quantity") && (low.contains("cf") || low.contains("no l")) && !low.contains("rate") {
                 inMeasurementBlock = true
                 inDeductionSection = false
+                sawRowSerialInBlock = false
                 pendingDescParts.removeAll()
                 continue
             }
@@ -330,12 +332,26 @@ final class PDFEstimateParser {
                     continue
                 }
 
-                // Detect Deduction sub-heading (e.g. "Deduction For honey Combing in Soak pit wall") without polluting row description
+                // Detect Deduction sub-heading into deductionHeadDescription
                 if (low.hasPrefix("deduction") || low.hasPrefix("less ") || low.hasPrefix("less:"))
                     && compact.components(separatedBy: .whitespaces).filter({ isNumberToken($0) }).count < 3 {
                     inDeductionSection = true
+                    if (est.headings[hi].items[ii].deductionHeadDescription ?? "").isEmpty {
+                        est.headings[hi].items[ii].deductionHeadDescription = compact
+                    }
                     pendingDescParts.removeAll()
                     continue
+                }
+                // Detect Head Description sub-heading right under "Sl No Description ..." before Row 1 starts
+                if !sawRowSerialInBlock && est.headings[hi].items[ii].measurements.isEmpty && !inDeductionSection {
+                    if compact.range(of: #"^\d{1,3}(?:\s|$)"#, options: .regularExpression) != nil {
+                        sawRowSerialInBlock = true
+                    } else if compact.components(separatedBy: .whitespaces).filter({ isNumberToken($0) }).count < 3 {
+                        let prev = est.headings[hi].items[ii].headDescription ?? ""
+                        est.headings[hi].items[ii].headDescription = prev.isEmpty ? compact : (prev + " " + compact)
+                        pendingDescParts.removeAll()
+                        continue
+                    }
                 }
                 if let row = parseSecureMeasurementLine(compact, pendingDescParts: &pendingDescParts, inDeductionSection: inDeductionSection) {
                     est.headings[hi].items[ii].measurements.append(row)
